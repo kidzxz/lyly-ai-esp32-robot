@@ -15,6 +15,7 @@
 - [`COMPONENTS.md`](./COMPONENTS.md) — Danh sách quản lý linh kiện (BOM) và trạng thái mua sắm.
 - [`robot_car/`](./robot_car/) — Firmware điều khiển xe 4 bánh cơ bản trên **ESP32-C3 Super Mini** + **L298N** (WiFi AP + Web UI).
 - [`esp32s3_cam_test/`](./esp32s3_cam_test/) — Firmware kiểm tra camera **OV5640** và stream MJPEG trên **ESP32-S3 N16R8 CAM**.
+- [`lyly_sensor_test/`](./lyly_sensor_test/) — Firmware tự quét I2C & kiểm tra toàn bộ cảm biến (AHT20+BMP280, INA219, BH1750, MPU-6050, TTP223, PIR HC-SR501, Mic INMP441) kèm Web Dashboard.
 
 ---
 
