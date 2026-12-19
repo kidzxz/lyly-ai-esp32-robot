@@ -1,0 +1,19 @@
+# Sensitive configuration files (WiFi credentials, API keys, etc.)
+**/secrets.h
+secrets.h
+.env
+.env.*
+*.local
+
+# Build artifacts
+build/
+*.bin
+*.elf
+*.map
+*.hex
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
