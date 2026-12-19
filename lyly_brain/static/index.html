@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lyly — AI Robot Control Center</title>
+<style>
+  :root {
+    --bg: #080e1a;
+    --card: #111a2e;
+    --card2: #0b1222;
+    --border: #22304a;
+    --text: #f1f5f9;
+    --muted: #8ea0b8;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  /* Thanh tiêu đề trên cùng */
+  .topbar {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 14px;
+  }
+  .brand { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: #1e293b; color: var(--muted); border: 1px solid var(--border); font-weight: 600; }
+  .pill.ok { background: #052e16; color: #86efac; border-color: #166534; }
+  .pill.warn { background: #451a03; color: #fcd34d; border-color: #92400e; }
+  .pill.alert { background: #450a0a; color: #fca5a5; border-color: #991b1b; }
+
+  .banner {
+    flex: 0 0 auto;
+    background: #3b2307;
+    border: 1px solid #d97706;
+    color: #fde68a;
+    padding: 8px 14px;
+    border-radius: 10px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .banner.show { display: flex; }
+
+  /* Bố cục 3 cột Full-Screen không cần cuộn trang */
+  .cockpit {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 31% 39% 30%;
+    gap: 10px;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .card.grow { flex: 1 1 auto; }
+  .card-hd {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #cbd5e1;
+  }
+
+  /* Cột 1: Khuôn mặt + Camera */
+  .face-wrap {
+    background: #020617;
+    border-radius: 16px;
+    border: 1px solid #1e293b;
+    padding: 6px;
+  }
+  #faceCanvas { width: 100%; height: 122px; display: block; }
+  .mood-bar { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 7px; }
+  .mood-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .mood-btn.active, .mood-btn:hover { background: #0284c7; color: #fff; border-color: #38bdf8; }
+
+  .cam-box {
+    flex: 1 1 auto;
+    min-height: 0;
+    background: #020617;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #1e293b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cam-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .cam-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+  /* Cột 2: Khung Chat cao full màn hình */
+  .chat-log {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--card2);
+    border: 1px solid #1e293b;
+    border-radius: 11px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .msg { max-width: 88%; padding: 8px 11px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; word-break: break-word; }
+  .msg.user { align-self: flex-end; background: #0369a1; color: #fff; border-bottom-right-radius: 4px; }
+  .msg.lyly { align-self: flex-start; background: #1c2840; color: #f8fafc; border: 1px solid #2e3f60; border-bottom-left-radius: 4px; }
+  .msg .meta { font-size: 10.5px; color: #94a3b8; margin-top: 3px; }
+
+  /* Thanh trạng thái giọng nói chi tiết */
+  .voice-status {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--card2);
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    padding: 7px 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .v-dot { width: 9px; height: 9px; border-radius: 50%; background: #475569; flex: 0 0 auto; }
+  .voice-status.listening { border-color: #ef4444; background: #260d14; color: #fecaca; }
+  .voice-status.listening .v-dot { background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: pulse 0.8s infinite; }
+  .voice-status.sending { border-color: #f59e0b; background: #261a08; color: #fde68a; }
+  .voice-status.sending .v-dot { background: #f59e0b; animation: pulse 0.8s infinite; }
+  .voice-status.thinking { border-color: #a78bfa; background: #1d1533; color: #ddd6fe; }
+  .voice-status.thinking .v-dot { background: #a78bfa; animation: pulse 0.8s infinite; }
+  .voice-status.speaking { border-color: #22c55e; background: #092616; color: #bbf7d0; }
+  .voice-status.speaking .v-dot { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  .v-text { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v-meter-bg { width: 88px; height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; flex: 0 0 auto; }
+  .v-meter { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #facc15, #ef4444); transition: width 0.08s; }
+
+  .chat-row { flex: 0 0 auto; display: flex; gap: 6px; margin-bottom: 7px; }
+  .chat-row input { flex: 1; }
+  .voice-row { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  /* Cột 3: Cảm biến real-time + VU Mic + Tabs */
+  .sensor-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+  .s-item {
+    background: var(--card2);
+    border: 1px solid #1e293b;
+    border-radius: 9px;
+    padding: 6px 8px;
+    transition: border-color 0.2s;
+  }
+  .s-item.live { border-color: #166534; }
+  .s-item.pending { border-style: dashed; border-color: #334155; opacity: 0.85; }
+  .s-item.hot { border-color: #dc2626; background: #230c12; }
+  .s-item.wide { grid-column: span 2; }
+  .s-label { color: var(--muted); font-size: 10.5px; display: flex; justify-content: space-between; margin-bottom: 2px; gap: 4px; }
+  .s-val { font-weight: 700; font-size: 13px; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .s-sub { font-size: 10px; color: #64748b; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* IR Control panel */
+  .ir-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
+  .ir-btn {
+    background: #162238;
+    border: 1px solid #2b4066;
+    border-radius: 9px;
+    padding: 7px 8px;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+  }
+  .ir-btn:hover { background: #1e3357; border-color: #38bdf8; }
+  .ir-btn .ir-title { font-size: 12px; font-weight: 700; color: #f1f5f9; }
+  .ir-btn .ir-sub { font-size: 10px; color: #94a3b8; }
+  .ir-form { display: flex; gap: 5px; margin-bottom: 6px; }
+  .ir-form input { flex: 1; min-width: 0; padding: 6px 8px; font-size: 12px; }
+  .ir-msg { font-size: 11px; color: #fde68a; margin-bottom: 6px; min-height: 15px; }
+
+  /* Thanh mức âm thanh Mic INMP441 */
+  .vu-wrap { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+  .vu-bg { flex: 1; height: 12px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+  .vu-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e 0%, #eab308 65%, #ef4444 100%); transition: width 0.12s linear; }
+
+  /* Tabs Ghi nhớ / Nhật ký / Cảnh báo */
+  .tabs { display: flex; gap: 6px; margin-bottom: 8px; flex: 0 0 auto; }
+  .tab-btn { flex: 1; padding: 5px 8px; font-size: 12px; background: var(--card2); border: 1px solid var(--border); color: var(--muted); border-radius: 8px; }
+  .tab-btn.active { background: #1d4ed8; border-color: #38bdf8; color: #fff; }
+  .tab-pane { display: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; font-size: 12px; color: #cbd5e1; }
+  .tab-pane.active { display: block; }
+  .list-row { border-bottom: 1px solid #1e293b; padding: 5px 0; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+
+  /* Nút & Input chung */
+  button {
+    background: #1e293b;
+    color: var(--text);
+    border: 1px solid #334155;
+    border-radius: 9px;
+    padding: 7px 11px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.12s;
+  }
+  button:hover { background: #2c3d59; }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button.primary { background: #0284c7; border-color: #38bdf8; }
+  button.primary:hover { background: #0369a1; }
+  button.green { background: #15803d; border-color: #22c55e; }
+  button.red { background: #b91c1c; border-color: #ef4444; }
+  button.recording { background: #dc2626; border-color: #fca5a5; animation: pulse 0.9s infinite; }
+  @keyframes pulse { 50% { opacity: 0.6; } }
+
+  input[type=text], input[type=password] {
+    background: var(--card2);
+    color: var(--text);
+    border: 1px solid #334155;
+    border-radius: 9px;
+    padding: 8px 11px;
+    font-size: 13.5px;
+    outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+
+  /* Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; width: 100%; max-width: 450px; }
+  .modal label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  .modal input { width: 100%; }
+
+  /* Responsive cho điện thoại / màn nhỏ */
+  @media (max-width: 980px) {
+    body { height: auto; overflow: auto; }
+    .cockpit { grid-template-columns: 1fr; }
+    .chat-log { height: 340px; }
+    .cam-box { height: 240px; }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      🐰 Lyly AI Control Center
+      <span id="espBadge" class="pill">ESP32: ...</span>
+      <span id="aiBadge" class="pill">Gemini: ...</span>
+      <span id="rssiBadge" class="pill">WiFi: --</span>
+    </div>
+    <div style="display:flex;gap:7px;align-items:center;">
+      <button id="guardBtn" onclick="toggleGuard()">🛡️ Trông nhà: TẮT</button>
+      <button onclick="openConfig()">⚙️ Cài đặt API</button>
+    </div>
+  </div>
+
+  <div id="keyBanner" class="banner">
+    <span>Chưa có <b>Gemini API Key</b> (miễn phí tại <b>aistudio.google.com/apikey</b>). Nhấn nút bên phải để dán key cho Lyly!</span>
+    <button class="primary" onclick="openConfig()">Dán Gemini API Key</button>
+  </div>
+
+  <div class="cockpit">
+    <!-- CỘT 1: KHUÔN MẶT LYLY + CAMERA OV5640 -->
+    <div class="col">
+      <div class="card">
+        <div class="card-hd">
+          <span>Khuôn mặt Lyly</span>
+          <span id="moodLabel" class="pill">normal</span>
+        </div>
+        <div class="face-wrap">
+          <canvas id="faceCanvas" width="440" height="140"></canvas>
+        </div>
+        <div class="mood-bar" id="moodBar"></div>
+      </div>
+
+      <div class="card grow">
+        <div class="card-hd">
+          <span>Mắt Camera OV5640</span>
+          <span class="pill ok" id="camInfo">Live</span>
+        </div>
+        <div class="cam-box">
+          <img id="camImg" src="/api/camera/stream" alt="Camera OV5640 Stream">
+        </div>
+        <div class="cam-actions">
+          <button class="primary" onclick="askVision()" style="flex:1;">👁️ Hỏi Lyly thấy gì?</button>
+          <button onclick="flipCam('vflip')">Lật dọc</button>
+          <button onclick="flipCam('hmirror')">Lật ngang</button>
+          <button onclick="reloadStream()">↻</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CỘT 2: TRÒ CHUYỆN VỚI LYLY (FULL CHIỀU CAO + TRẠNG THÁI GIỌNG NÓI) -->
+    <div class="col">
+      <div class="card grow">
+        <div class="card-hd">
+          <span>Trò chuyện với Lyly</span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <label style="font-size:11.5px;font-weight:500;cursor:pointer;color:#94a3b8;">
+              <input type="checkbox" id="autoSpeak" checked> Tự phát giọng nói
+            </label>
+            <button onclick="clearChat()" style="padding:3px 8px;font-size:11px;">Xóa chat</button>
+          </div>
+        </div>
+
+        <div id="chatLog" class="chat-log">
+          <div class="msg lyly">Xin chào anh! Em là Lyly. Anh có thể trò chuyện bằng giọng nói, hỏi thông số phòng, bảo em nhìn qua camera hoặc bật chế độ trông nhà nhé!</div>
+        </div>
+
+        <!-- Thanh trạng thái giọng nói chi tiết -->
+        <div id="voiceStatus" class="voice-status">
+          <span class="v-dot"></span>
+          <span id="voiceStatusText" class="v-text">Sẵn sàng — nhấn giữ Mic máy này hoặc bấm Mic Lyly để nói</span>
+          <div class="v-meter-bg" title="Mức âm lượng đang thu">
+            <div id="voiceMeter" class="v-meter"></div>
+          </div>
+        </div>
+
+        <div class="chat-row">
+          <input id="chatInput" type="text" placeholder="Nhắn gì đó cho Lyly..." onkeydown="if(event.key==='Enter')sendText()">
+          <button id="sendBtn" class="primary" onclick="sendText()">Gửi</button>
+        </div>
+        <div class="voice-row">
+          <button id="webMicBtn" class="green" style="flex:1;">🎙️ Giữ để nói (Mic máy này)</button>
+          <button id="espMicBtn" onclick="listenEsp32()" style="flex:1;">🤖 Nghe qua Mic Lyly (INMP441)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CỘT 3: CẢM BIẾN THỜI GIAN THỰC + VU MIC + GHI NHỚ / NHẬT KÝ -->
+    <div class="col">
+      <div class="card">
+        <div class="card-hd">
+          <span>Cảm biến thời gian thực</span>
+          <span id="i2cBadge" class="pill">I2C: --</span>
+        </div>
+        <div class="sensor-grid">
+          <div class="s-item" id="boxAht">
+            <div class="s-label"><span>Nhiệt độ / Độ ẩm</span><span>AHT20</span></div>
+            <div class="s-val" id="sAht">--</div>
+            <div class="s-sub" id="subAht">I2C 0x38</div>
+          </div>
+          <div class="s-item" id="boxBmp">
+            <div class="s-label"><span>Áp suất</span><span>BMP280</span></div>
+            <div class="s-val" id="sBmp">--</div>
+            <div class="s-sub" id="subBmp">I2C 0x77</div>
+          </div>
+          <div class="s-item" id="boxMpu">
+            <div class="s-label"><span>Góc nghiêng</span><span>MPU-6050</span></div>
+            <div class="s-val" id="sMpu">--</div>
+            <div class="s-sub" id="subMpu">I2C 0x68</div>
+          </div>
+          <div class="s-item" id="boxIna">
+            <div class="s-label"><span>Pin / Dòng</span><span>INA219</span></div>
+            <div class="s-val" id="sIna">--</div>
+            <div class="s-sub" id="subIna">I2C 0x40</div>
+          </div>
+          <div class="s-item" id="boxPir">
+            <div class="s-label"><span>Phát hiện người</span><span>PIR</span></div>
+            <div class="s-val" id="sPir">--</div>
+            <div class="s-sub">GPIO 14</div>
+          </div>
+          <div class="s-item" id="boxTouch">
+            <div class="s-label"><span>Chạm đầu</span><span>TTP223</span></div>
+            <div class="s-val" id="sTouch">--</div>
+            <div class="s-sub">GPIO 47</div>
+          </div>
+          <div class="s-item pending" id="boxTof">
+            <div class="s-label"><span>Khoảng cách</span><span>VL53L0X</span></div>
+            <div class="s-val" id="sTof">Chờ ship</div>
+            <div class="s-sub" id="subTof">I2C 0x29 · Né vật cản</div>
+          </div>
+          <div class="s-item pending" id="boxBh">
+            <div class="s-label"><span>Ánh sáng</span><span>BH1750</span></div>
+            <div class="s-val" id="sBh">Lỗi / Chờ</div>
+            <div class="s-sub" id="subBh">I2C 0x23 · Lux</div>
+          </div>
+          <div class="s-item pending" id="boxHw">
+            <div class="s-label"><span>Mắt & Loa</span><span>OLED / AMP</span></div>
+            <div class="s-val" id="sHw">Web Mode</div>
+            <div class="s-sub" id="subHw">OLED 0x3C · MAX98357</div>
+          </div>
+          <div class="s-item pending" id="boxMotor">
+            <div class="s-label"><span>Vận động</span><span>L298N Mini</span></div>
+            <div class="s-val" id="sMotor">Chờ ship</div>
+            <div class="s-sub">UART → ESP32-C3 · IR 360°</div>
+          </div>
+          <div class="s-item wide" id="boxMic">
+            <div class="s-label">
+              <span>🎙️ Âm thanh Mic Lyly (INMP441)</span>
+              <span id="sMicText">0% (peak 0)</span>
+            </div>
+            <div class="vu-wrap">
+              <div class="vu-bg"><div id="micVuFill" class="vu-fill"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card grow">
+        <div class="tabs">
+          <button class="tab-btn active" id="tabIr" onclick="switchTab('ir')">📡 IR 360°</button>
+          <button class="tab-btn" id="tabNotes" onclick="switchTab('notes')">📝 Nhớ (<span id="cntNotes">0</span>)</button>
+          <button class="tab-btn" id="tabEvents" onclick="switchTab('events')">📋 Log (<span id="cntEvents">0</span>)</button>
+          <button class="tab-btn" id="tabAlert" onclick="switchTab('alert')">🚨 Báo</button>
+        </div>
+        <div class="tab-pane active" id="paneIr">
+          <div class="ir-msg" id="irStatus">Module IR 360° đang chờ ship — hỗ trợ bấm thử & ra lệnh giọng nói (chế độ mô phỏng).</div>
+          <div class="ir-grid" id="irGrid"></div>
+          <div class="ir-form">
+            <input id="irDev" type="text" placeholder="Thiết bị (VD: Quạt)">
+            <input id="irAct" type="text" placeholder="Nút (VD: Số 2)">
+            <button class="primary" onclick="addIrCmd()" style="padding:5px 9px;font-size:11.5px;">+ Lưu</button>
+            <button onclick="learnIrCmd()" style="padding:5px 9px;font-size:11.5px;" title="Học mã từ remote thật khi gắn IR 360°">🎓 Học</button>
+          </div>
+        </div>
+        <div class="tab-pane" id="paneNotes">Chưa có ghi chú nào.</div>
+        <div class="tab-pane" id="paneEvents">Chưa có sự kiện nào.</div>
+        <div class="tab-pane" id="paneAlert">
+          <div id="alertEmpty" style="color:#64748b;">Chưa có cảnh báo Trông nhà nào. Bật nút 🛡️ Trông nhà ở góc trên để kích hoạt.</div>
+          <div id="alertBody" style="display:none;">
+            <div style="margin-bottom:6px;"><b id="alertTime" style="color:#fca5a5;"></b> — <span id="alertText"></span></div>
+            <img id="alertImg" style="width:100%;border-radius:10px;max-height:170px;object-fit:contain;background:#000;">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Cài đặt -->
+  <div id="cfgModal" class="modal-bg">
+    <div class="modal">
+      <h3 style="margin-top:0;">Cài đặt kết nối cho Lyly</h3>
+      <label>Gemini API Key (Free Tier từ aistudio.google.com/apikey)</label>
+      <input id="cfgKey" type="password" placeholder="Dán Gemini API Key (để trống nếu giữ key hiện tại)">
+      <label>Địa chỉ ESP32-S3 (trong mạng LAN)</label>
+      <input id="cfgEsp" type="text" placeholder="http://192.168.1.100">
+      <label>Telegram Bot Token (tùy chọn — cho cảnh báo Trông nhà)</label>
+      <input id="cfgTgToken" type="password" placeholder="Để trống nếu chưa dùng">
+      <label>Telegram Chat ID (tùy chọn)</label>
+      <input id="cfgTgChat" type="text" placeholder="Ví dụ: 123456789">
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
+        <button onclick="closeConfig()">Đóng</button>
+        <button class="primary" onclick="saveConfig()">Lưu cấu hình</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ==================== 1. ĐÔI MẮT BIỂU CẢM LYLY (60FPS CANVAS) ====================
+const canvas = document.getElementById('faceCanvas');
+const ctx = canvas.getContext('2d');
+const MOODS = ['normal','happy','love','surprised','thinking','dizzy','sleepy','alert'];
+let currentMood = 'normal';
+let blinkAmt = 0;
+let nextBlink = performance.now() + 2500;
+let lookX = 0, targetLookX = 0;
+let speaking = false;
+
+const moodBar = document.getElementById('moodBar');
+MOODS.forEach(m => {
+  const b = document.createElement('button');
+  b.className = 'mood-btn';
+  b.textContent = m;
+  b.onclick = () => fetch('/api/mood', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mood:m})}).then(() => setLocalMood(m));
+  moodBar.appendChild(b);
+});
+
+function setLocalMood(m) {
+  currentMood = m;
+  document.getElementById('moodLabel').textContent = m;
+  [...moodBar.children].forEach(b => b.classList.toggle('active', b.textContent === m));
+}
+
+function drawEye(cx, cy, t) {
+  ctx.save();
+  ctx.translate(cx + lookX, cy);
+  const colorMap = {
+    normal: '#38bdf8', happy: '#4ade80', love: '#f472b6',
+    surprised: '#facc15', thinking: '#a78bfa', dizzy: '#fb923c',
+    sleepy: '#60a5fa', alert: '#ef4444'
+  };
+  const col = colorMap[currentMood] || '#38bdf8';
+  ctx.fillStyle = col;
+  ctx.strokeStyle = col;
+  ctx.shadowColor = col;
+  ctx.shadowBlur = 16;
+
+  if (currentMood === 'love') {
+    ctx.beginPath();
+    const s = 0.85 + Math.sin(t * 6) * 0.07;
+    ctx.scale(s, s);
+    ctx.moveTo(0, 22);
+    ctx.bezierCurveTo(-34, -2, -34, -34, 0, -14);
+    ctx.bezierCurveTo(34, -34, 34, -2, 0, 22);
+    ctx.fill();
+  } else if (currentMood === 'happy') {
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 10, 24, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+  } else if (currentMood === 'dizzy') {
+    ctx.lineWidth = 4.5;
+    ctx.rotate(t * 7);
+    ctx.beginPath();
+    for (let a = 0; a < Math.PI * 5; a += 0.25) {
+      const r = a * 1.8;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      a === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  } else {
+    let w = 44, h = 52;
+    if (currentMood === 'surprised') { w = 50; h = 62; }
+    if (currentMood === 'sleepy') { w = 48; h = 16; }
+    if (currentMood === 'alert') { w = 48; h = 40; }
+    if (currentMood === 'thinking') { h = 44; }
+    h = Math.max(4, h * (1 - blinkAmt));
+    const r = Math.min(w/2, h/2, 20);
+    ctx.beginPath();
+    ctx.roundRect(-w/2, -h/2, w, h, r);
+    ctx.fill();
+    if (h > 18) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.beginPath();
+      ctx.arc(-w*0.18, -h*0.2, 5.5, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function renderFace(now) {
+  const t = now / 1000;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (now > nextBlink) {
+    blinkAmt = Math.min(1, blinkAmt + 0.25);
+    if (blinkAmt >= 1) nextBlink = now + 2200 + Math.random() * 2600;
+  } else if (blinkAmt > 0) {
+    blinkAmt = Math.max(0, blinkAmt - 0.18);
+  }
+  if (Math.random() < 0.012) targetLookX = (Math.random() - 0.5) * 18;
+  lookX += (targetLookX - lookX) * 0.08;
+
+  drawEye(150, 62, t);
+  drawEye(290, 62, t);
+
+  if (speaking) {
+    ctx.save();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let x = 180; x <= 260; x += 6) {
+      const y = 118 + Math.sin(t * 22 + x * 0.16) * 7;
+      x === 180 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  requestAnimationFrame(renderFace);
+}
+requestAnimationFrame(renderFace);
+
+// ==================== 2. TRẠNG THÁI GIỌNG NÓI & CHAT ====================
+let lastSpeechSeq = 0;
+let camFlip = { vflip: 1, hmirror: 0 };
+let guardOn = false;
+let webMicActive = false;
+
+function setVoiceStatus(mode, text, level = null) {
+  const box = document.getElementById('voiceStatus');
+  box.className = 'voice-status' + (mode ? ' ' + mode : '');
+  document.getElementById('voiceStatusText').textContent = text;
+  if (level !== null) {
+    document.getElementById('voiceMeter').style.width = Math.min(100, Math.max(0, level)) + '%';
+  }
+}
+
+function playBase64Audio(b64) {
+  if (!b64 || !document.getElementById('autoSpeak').checked) {
+    setVoiceStatus('', 'Sẵn sàng — nhấn giữ Mic máy này hoặc bấm Mic Lyly để nói', 0);
+    return;
+  }
+  const audio = new Audio('data:audio/mp3;base64,' + b64);
+  speaking = true;
+  setVoiceStatus('speaking', '🔊 Lyly đang trả lời bằng giọng nói...', 65);
+  audio.onended = audio.onerror = () => {
+    speaking = false;
+    setVoiceStatus('', 'Sẵn sàng — nhấn giữ Mic máy này hoặc bấm Mic Lyly để nói', 0);
+  };
+  audio.play().catch(() => {
+    speaking = false;
+    setVoiceStatus('', 'Sẵn sàng (trình duyệt chặn tự phát âm thanh)', 0);
+  });
+}
+
+function addMsg(role, text, meta='') {
+  const log = document.getElementById('chatLog');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.textContent = text;
+  if (meta) {
+    const m = document.createElement('div');
+    m.className = 'meta';
+    m.textContent = meta;
+    div.appendChild(m);
+  }
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function sendText(overrideText=null, useCamera=false) {
+  const inp = document.getElementById('chatInput');
+  const text = (overrideText ?? inp.value).trim();
+  if (!text) return;
+  if (!overrideText) inp.value = '';
+  addMsg('user', text);
+  setLocalMood('thinking');
+  setVoiceStatus('thinking', useCamera ? '👁️ Đã gửi ảnh camera — đang chờ Lyly suy nghĩ...' : '🧠 Đã gửi tin nhắn — đang chờ Lyly phản hồi...', 25);
+  document.getElementById('sendBtn').disabled = true;
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ message: text, use_camera: useCamera })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Lỗi API');
+    setLocalMood(d.mood || 'happy');
+    const meta = d.tools_used?.length ? ('Công cụ: ' + d.tools_used.join(', ')) : '';
+    addMsg('lyly', d.reply, meta);
+    playBase64Audio(d.audio_b64);
+  } catch (e) {
+    setLocalMood('sleepy');
+    addMsg('lyly', 'Lỗi: ' + e.message);
+    setVoiceStatus('', 'Lỗi: ' + e.message, 0);
+  } finally {
+    document.getElementById('sendBtn').disabled = false;
+  }
+}
+
+function askVision() {
+  sendText('Lyly nhìn qua camera xem trước mặt em đang có gì vậy?', true);
+}
+
+// Nghe qua Mic INMP441 trên ESP32-S3 với đồng hồ đếm & trạng thái rõ từng pha
+async function listenEsp32() {
+  const btn = document.getElementById('espMicBtn');
+  btn.disabled = true;
+  btn.classList.add('recording');
+  let secLeft = 4;
+  btn.textContent = `🔴 Đang nghe (${secLeft}s)...`;
+  setVoiceStatus('listening', `🎙️ Đang nghe qua Mic Lyly (INMP441) — còn ${secLeft}s...`, 50);
+
+  const cd = setInterval(() => {
+    secLeft--;
+    if (secLeft > 0) {
+      btn.textContent = `🔴 Đang nghe (${secLeft}s)...`;
+      setVoiceStatus('listening', `🎙️ Đang nghe qua Mic Lyly (INMP441) — còn ${secLeft}s...`, 40 + Math.random()*45);
+    } else {
+      clearInterval(cd);
+      btn.classList.remove('recording');
+      btn.textContent = '⏳ Đang chờ Lyly trả lời...';
+      setVoiceStatus('thinking', '📤 Đã gửi âm thanh từ Mic Lyly — đang chờ Gemini phản hồi...', 25);
+    }
+  }, 1000);
+
+  addMsg('user', '🤖 [Đã nói qua Mic INMP441 trên Lyly]');
+  setLocalMood('thinking');
+  try {
+    const r = await fetch('/api/listen-esp32?sec=4', { method: 'POST' });
+    clearInterval(cd);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Lỗi thu âm');
+    setLocalMood(d.mood || 'happy');
+    addMsg('lyly', d.reply, d.tools_used?.length ? ('Công cụ: ' + d.tools_used.join(', ')) : '');
+    playBase64Audio(d.audio_b64);
+  } catch (e) {
+    clearInterval(cd);
+    addMsg('lyly', 'Lỗi Mic Lyly: ' + e.message);
+    setVoiceStatus('', 'Lỗi Mic Lyly: ' + e.message, 0);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('recording');
+    btn.textContent = '🤖 Nghe qua Mic Lyly (INMP441)';
+  }
+}
+
+// Giữ để nói bằng Mic trình duyệt + đo mức sóng âm thật (Web Audio API)
+let mediaRec = null, audioChunks = [], recTimer = null, recStart = 0, audioCtx = null, analyser = null, meterRaf = null;
+const webMicBtn = document.getElementById('webMicBtn');
+
+function updateWebMicMeter() {
+  if (!analyser || !webMicActive) return;
+  const arr = new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(arr);
+  let maxDev = 0;
+  for (let i = 0; i < arr.length; i++) {
+    const dev = Math.abs(arr[i] - 128);
+    if (dev > maxDev) maxDev = dev;
+  }
+  const pct = Math.min(100, Math.round((maxDev / 64) * 100));
+  const elapsed = ((Date.now() - recStart) / 1000).toFixed(1);
+  setVoiceStatus('listening', `🎙️ Đang nghe từ Mic máy này (${elapsed}s) — thả nút để gửi`, pct);
+  meterRaf = requestAnimationFrame(updateWebMicMeter);
+}
+
+async function startWebMic(e) {
+  e.preventDefault();
+  if (mediaRec) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    webMicActive = true;
+    recStart = Date.now();
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    updateWebMicMeter();
+
+    mediaRec = new MediaRecorder(stream);
+    mediaRec.ondataavailable = ev => { if (ev.data.size) audioChunks.push(ev.data); };
+    mediaRec.onstop = async () => {
+      webMicActive = false;
+      cancelAnimationFrame(meterRaf);
+      if (audioCtx) { audioCtx.close().catch(()=>{}); audioCtx = null; analyser = null; }
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(audioChunks, { type: mediaRec.mimeType || 'audio/webm' });
+      mediaRec = null;
+      webMicBtn.classList.remove('recording');
+      webMicBtn.textContent = '🎙️ Giữ để nói (Mic máy này)';
+      if (blob.size < 600) {
+        setVoiceStatus('', 'Âm thanh quá ngắn — hãy giữ nút lâu hơn một chút', 0);
+        return;
+      }
+      addMsg('user', `🎙️ [Giọng nói ${(blob.size/1024).toFixed(1)} KB]`);
+      setLocalMood('thinking');
+      setVoiceStatus('sending', '📤 Đã gửi giọng nói — đang chờ Lyly xử lý & phản hồi...', 30);
+      const fd = new FormData();
+      fd.append('audio', blob, 'voice.webm');
+      try {
+        const r = await fetch('/api/voice', { method: 'POST', body: fd });
+        setVoiceStatus('thinking', '🧠 Lyly đang trả lời & tạo giọng nói...', 45);
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.detail || 'Lỗi voice');
+        setLocalMood(d.mood || 'happy');
+        addMsg('lyly', d.reply, d.tools_used?.length ? ('Công cụ: ' + d.tools_used.join(', ')) : '');
+        playBase64Audio(d.audio_b64);
+      } catch (err) {
+        addMsg('lyly', 'Lỗi: ' + err.message);
+        setVoiceStatus('', 'Lỗi: ' + err.message, 0);
+      }
+    };
+    mediaRec.start();
+    webMicBtn.classList.add('recording');
+    webMicBtn.textContent = '🔴 Đang nói... (thả để gửi)';
+  } catch (err) {
+    alert('Không mở được Micro trình duyệt (cần mở qua localhost hoặc HTTPS; trên LAN HTTP anh dùng nút Mic Lyly INMP441!).');
+  }
+}
+function stopWebMic() { if (mediaRec && mediaRec.state === 'recording') mediaRec.stop(); }
+webMicBtn.addEventListener('pointerdown', startWebMic);
+webMicBtn.addEventListener('pointerup', stopWebMic);
+webMicBtn.addEventListener('pointercancel', stopWebMic);
+
+// ==================== 3. POLLING REAL-TIME (600ms) & TABS ====================
+function switchTab(name) {
+  ['ir','notes','events','alert'].forEach(k => {
+    const cap = k[0].toUpperCase() + k.slice(1);
+    document.getElementById('tab' + cap).classList.toggle('active', k === name);
+    document.getElementById('pane' + cap).classList.toggle('active', k === name);
+  });
+}
+
+async function sendIr(device, action) {
+  document.getElementById('irStatus').textContent = `📡 Đang gửi lệnh IR: ${device} → ${action}...`;
+  try {
+    const r = await fetch('/api/ir/send', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ device, action })
+    });
+    const d = await r.json();
+    document.getElementById('irStatus').textContent = d.message || (d.ok ? `✅ Đã phát IR: ${device} → ${action}` : 'Lỗi phát IR');
+    pollState();
+  } catch (e) {
+    document.getElementById('irStatus').textContent = 'Lỗi: ' + e.message;
+  }
+}
+
+async function addIrCmd() {
+  const device = document.getElementById('irDev').value.trim();
+  const action = document.getElementById('irAct').value.trim();
+  if (!device || !action) return;
+  await fetch('/api/ir/commands', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ device, action })
+  });
+  document.getElementById('irDev').value = '';
+  document.getElementById('irAct').value = '';
+  document.getElementById('irStatus').textContent = `✅ Đã thêm nút "${device} - ${action}" (chờ học mã từ remote thật).`;
+  pollState();
+}
+
+async function learnIrCmd() {
+  const device = document.getElementById('irDev').value.trim() || 'Thiết bị';
+  const action = document.getElementById('irAct').value.trim() || 'Bật / Tắt';
+  document.getElementById('irStatus').textContent = `🎓 Chĩa remote vào Lyly và bấm nút "${action}" trong 6 giây...`;
+  const r = await fetch('/api/ir/learn', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ device, action })
+  });
+  const d = await r.json();
+  document.getElementById('irStatus').textContent = d.ok
+    ? `✅ Học thành công ${device} - ${action} (${d.protocol})`
+    : (d.message || 'Chưa nhận được tín hiệu IR.');
+  pollState();
+}
+
+async function delIr(ev, id) {
+  ev.stopPropagation();
+  await fetch('/api/ir/commands/' + id, { method: 'DELETE' });
+  pollState();
+}
+
+async function pollState() {
+  try {
+    const d = await (await fetch('/api/state', {cache:'no-store'})).json();
+    const eb = document.getElementById('espBadge');
+    eb.textContent = d.esp32_online ? 'ESP32: Online' : 'ESP32: Offline';
+    eb.className = 'pill ' + (d.esp32_online ? 'ok' : 'alert');
+
+    const ab = document.getElementById('aiBadge');
+    ab.textContent = d.gemini_ready ? `Gemini: ${d.gemini_model}` : 'Gemini: Chưa có Key';
+    ab.className = 'pill ' + (d.gemini_ready ? 'ok' : 'warn');
+    document.getElementById('keyBanner').classList.toggle('show', !d.gemini_ready);
+
+    guardOn = d.guard_mode;
+    const gb = document.getElementById('guardBtn');
+    gb.textContent = guardOn ? '🛡️ Trông nhà: ĐANG BẬT' : '🛡️ Trông nhà: TẮT';
+    gb.className = guardOn ? 'red' : '';
+
+    if (d.mood && d.mood !== currentMood) setLocalMood(d.mood);
+
+    if (d.speech && d.speech.seq > lastSpeechSeq) {
+      if (lastSpeechSeq > 0 && d.speech.text) {
+        addMsg('lyly', d.speech.text, 'Phản xạ tự động');
+        playBase64Audio(d.speech.audio_b64);
+      }
+      lastSpeechSeq = d.speech.seq;
+    }
+
+    const s = d.sensors || {};
+    document.getElementById('rssiBadge').textContent = s.wifi_rssi ? `WiFi: ${s.wifi_rssi} dBm` : 'WiFi: --';
+    document.getElementById('i2cBadge').textContent = s.i2c ? `I2C: ${s.i2c}` : 'I2C: Trống';
+
+    // AHT20
+    const ahtOk = !!s.aht?.ok;
+    document.getElementById('boxAht').classList.toggle('live', ahtOk);
+    document.getElementById('sAht').textContent = ahtOk ? `${s.aht.t.toFixed(1)} °C · ${s.aht.h.toFixed(1)}%` : 'Chưa gắn';
+    document.getElementById('subAht').textContent = ahtOk ? 'Đang hoạt động (0x38)' : 'Cắm I2C GPIO1/2';
+
+    // BMP280
+    const bmpOk = !!s.bmp?.ok;
+    document.getElementById('boxBmp').classList.toggle('live', bmpOk);
+    document.getElementById('sBmp').textContent = bmpOk ? `${s.bmp.p.toFixed(1)} hPa` : 'Chưa gắn';
+    document.getElementById('subBmp').textContent = bmpOk ? `Nhiệt độ: ${s.bmp.t.toFixed(1)} °C` : 'Cắm I2C GPIO1/2';
+
+    // MPU-6050
+    const mpuOk = !!s.mpu?.ok;
+    document.getElementById('boxMpu').classList.toggle('live', mpuOk);
+    document.getElementById('sMpu').textContent = mpuOk ? `P:${s.mpu.pitch.toFixed(0)}° · R:${s.mpu.roll.toFixed(0)}°` : 'Chưa gắn';
+    document.getElementById('subMpu').textContent = mpuOk ? `G: (${s.mpu.ax.toFixed(2)}, ${s.mpu.ay.toFixed(2)}, ${s.mpu.az.toFixed(2)})` : 'Cắm I2C GPIO1/2';
+
+    // INA219
+    const inaOk = !!s.ina?.ok;
+    document.getElementById('boxIna').classList.toggle('live', inaOk);
+    document.getElementById('sIna').textContent = inaOk ? `${s.ina.v.toFixed(2)} V · ${s.ina.ma.toFixed(0)} mA` : 'Chưa gắn';
+    document.getElementById('subIna').textContent = inaOk ? 'Đang đo nguồn (0x40)' : 'Cắm I2C GPIO1/2';
+
+    // PIR & Touch
+    document.getElementById('boxPir').classList.toggle('hot', !!s.motion);
+    document.getElementById('sPir').textContent = s.motion ? '🚨 CÓ NGƯỜI!' : 'Yên tĩnh';
+
+    document.getElementById('boxTouch').classList.toggle('live', !!s.touch);
+    document.getElementById('sTouch').textContent = s.touch ? '❤️ Đang chạm!' : 'Không chạm';
+
+    // Tự động nhận diện các cảm biến/module đang chờ ship ngay khi cắm vào bus I2C
+    const i2cStr = (s.i2c || '').toUpperCase();
+    const hasTof = i2cStr.includes('0X29');
+    document.getElementById('boxTof').classList.toggle('live', hasTof);
+    document.getElementById('boxTof').classList.toggle('pending', !hasTof);
+    document.getElementById('sTof').textContent = hasTof ? 'Đã gắn (0x29)' : 'Chờ ship';
+
+    const hasBh = i2cStr.includes('0X23');
+    document.getElementById('boxBh').classList.toggle('live', hasBh);
+    document.getElementById('boxBh').classList.toggle('pending', !hasBh);
+    document.getElementById('sBh').textContent = hasBh ? 'Đã gắn (0x23)' : 'Chờ thay';
+
+    const hasOled = i2cStr.includes('0X3C');
+    document.getElementById('boxHw').classList.toggle('live', hasOled);
+    document.getElementById('boxHw').classList.toggle('pending', !hasOled);
+    document.getElementById('sHw').textContent = hasOled ? 'OLED OK · Amp chờ' : 'Web Mode (chờ)';
+
+    // Render nút điều khiển IR 360°
+    const irList = d.ir_commands || [];
+    document.getElementById('irGrid').innerHTML = irList.map(c => {
+      const learned = c.code && c.code !== 'CHUA_HOC';
+      const escDev = c.device.replace(/'/g, "\\'");
+      const escAct = c.action.replace(/'/g, "\\'");
+      return `<div class="ir-btn" onclick="sendIr('${escDev}','${escAct}')" style="cursor:pointer;">
+        <div style="min-width:0;">
+          <div class="ir-title">${c.device} · ${c.action}</div>
+          <div class="ir-sub">${learned ? ('✅ ' + c.protocol) : '⏳ Chưa học mã'}</div>
+        </div>
+        <button style="padding:2px 6px;font-size:10px;" onclick="delIr(event,${c.id})" title="Xóa">×</button>
+      </div>`;
+    }).join('');
+
+    // Mic INMP441 VU meter real-time
+    const ml = s.mic_level ?? 0;
+    const mp = s.mic_peak ?? 0;
+    document.getElementById('boxMic').classList.toggle('live', !!s.mic_ready && ml > 2);
+    document.getElementById('sMicText').textContent = `${ml}% (peak ${mp})`;
+    document.getElementById('micVuFill').style.width = ml + '%';
+    if (!webMicActive && !speaking && document.getElementById('voiceStatus').className === 'voice-status') {
+      document.getElementById('voiceMeter').style.width = ml + '%';
+    }
+
+    // Cảnh báo Trông nhà
+    if (d.last_alert) {
+      document.getElementById('alertEmpty').style.display = 'none';
+      document.getElementById('alertBody').style.display = 'block';
+      document.getElementById('alertTime').textContent = d.last_alert.time;
+      document.getElementById('alertText').textContent = d.last_alert.summary;
+      document.getElementById('alertImg').src = 'data:image/jpeg;base64,' + d.last_alert.image_b64;
+    }
+
+    // Ghi nhớ & Nhật ký
+    const notes = d.notes || [];
+    document.getElementById('cntNotes').textContent = notes.length;
+    document.getElementById('paneNotes').innerHTML = notes.length
+      ? notes.map(n => `<div class="list-row"><span>• ${n.content}</span><button style="padding:2px 6px;font-size:11px;" onclick="delNote(${n.id})">×</button></div>`).join('')
+      : '<span style="color:#64748b;">Chưa có ghi chú nào. Thử nhắn: "Lyly nhớ giúp anh..."</span>';
+
+    const events = d.events || [];
+    document.getElementById('cntEvents').textContent = events.length;
+    document.getElementById('paneEvents').innerHTML = events.length
+      ? events.map(e => `<div class="list-row"><span>[${e.kind}] ${e.message}</span><span style="color:#64748b;flex:0 0 auto;">${e.created_at.slice(11)}</span></div>`).join('')
+      : '<span style="color:#64748b;">Chưa có sự kiện nào.</span>';
+  } catch (e) {}
+}
+
+async function toggleGuard() {
+  await fetch('/api/guard', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({enabled: !guardOn}) });
+  pollState();
+}
+async function delNote(id) { await fetch('/api/notes/' + id, { method: 'DELETE' }); pollState(); }
+async function clearChat() {
+  await fetch('/api/chat/clear', { method: 'POST' });
+  document.getElementById('chatLog').innerHTML = '<div class="msg lyly">Đã xóa lịch sử trò chuyện cũ rồi ạ!</div>';
+}
+function flipCam(k) {
+  camFlip[k] = camFlip[k] ? 0 : 1;
+  fetch(`/api/camera/control?var=${k}&val=${camFlip[k]}`);
+}
+function reloadStream() {
+  document.getElementById('camImg').src = '/api/camera/stream?t=' + Date.now();
+}
+function openConfig() { document.getElementById('cfgModal').classList.add('open'); }
+function closeConfig() { document.getElementById('cfgModal').classList.remove('open'); }
+async function saveConfig() {
+  const payload = {
+    gemini_api_key: document.getElementById('cfgKey').value || null,
+    esp32_url: document.getElementById('cfgEsp').value || null,
+    telegram_bot_token: document.getElementById('cfgTgToken').value || null,
+    telegram_chat_id: document.getElementById('cfgTgChat').value || null,
+  };
+  await fetch('/api/config', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+  closeConfig();
+  pollState();
+}
+
+setInterval(pollState, 600);
+pollState();
+</script>
+</body>
+</html>

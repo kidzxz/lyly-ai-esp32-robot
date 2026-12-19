@@ -13,9 +13,11 @@
 ## Cấu trúc thư mục
 
 - [`COMPONENTS.md`](./COMPONENTS.md) — Danh sách quản lý linh kiện (BOM) và trạng thái mua sắm.
+- [`lyly_esp32s3/`](./lyly_esp32s3/) — Firmware hợp nhất trên **ESP32-S3 N16R8 CAM**: chạy đồng thời Camera **OV5640**, cảm biến I2C/Digital và thu âm Mic **INMP441**.
+- [`lyly_brain/`](./lyly_brain/) — Bộ não AI (FastAPI + Gemini API Free Tier + Edge-TTS + SQLite) kèm Web UI có đôi mắt biểu cảm, Camera live, Voice/Text Chat và chế độ Trông nhà (Guard Mode).
 - [`robot_car/`](./robot_car/) — Firmware điều khiển xe 4 bánh cơ bản trên **ESP32-C3 Super Mini** + **L298N** (WiFi AP + Web UI).
-- [`esp32s3_cam_test/`](./esp32s3_cam_test/) — Firmware kiểm tra camera **OV5640** và stream MJPEG trên **ESP32-S3 N16R8 CAM**.
-- [`lyly_sensor_test/`](./lyly_sensor_test/) — Firmware tự quét I2C & kiểm tra toàn bộ cảm biến (AHT20+BMP280, INA219, BH1750, MPU-6050, TTP223, PIR HC-SR501, Mic INMP441) kèm Web Dashboard.
+- [`esp32s3_cam_test/`](./esp32s3_cam_test/) — Firmware kiểm tra riêng camera **OV5640** trên ESP32-S3.
+- [`lyly_sensor_test/`](./lyly_sensor_test/) — Firmware tự quét I2C & kiểm tra riêng từng cảm biến.
 
 ---
 
